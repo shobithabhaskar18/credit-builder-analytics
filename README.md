@@ -6,6 +6,8 @@ End-to-end product analytics project on a synthetic consumer fintech dataset mod
 
 **Stack:** Python (pandas, scikit-learn, scipy.stats) · SQL · D3.js · Statistical Inference · A/B Testing
 
+**Link:** https://shobithabhaskar18.github.io/credit-builder-analytics/index.html 
+
 ---
 
 ## Business Problem
