@@ -1,0 +1,293 @@
+{
+  "models": {
+    "logistic_regression": {
+      "auc": 0.779,
+      "avg_precision": 0.167,
+      "top_risk_drivers": [
+        {
+          "feature": "has_prior_delinquency",
+          "coefficient": 0.45387258432768,
+          "odds_ratio": 1.5743973817935992
+        },
+        {
+          "feature": "is_subprime",
+          "coefficient": 0.4506357527054674,
+          "odds_ratio": 1.5693095612136756
+        },
+        {
+          "feature": "dti_ratio",
+          "coefficient": 0.03428997175149058,
+          "odds_ratio": 1.0348846505386082
+        },
+        {
+          "feature": "age",
+          "coefficient": 0.024922299518513564,
+          "odds_ratio": 1.0252354561409094
+        },
+        {
+          "feature": "months_credit_history",
+          "coefficient": 0.009681019410068064,
+          "odds_ratio": 1.0097280320661512
+        }
+      ]
+    },
+    "decision_tree": {
+      "auc": 0.758,
+      "feature_importance": [
+        {
+          "feature": "is_subprime",
+          "importance": 0.54545633626138
+        },
+        {
+          "feature": "initial_credit_score",
+          "importance": 0.1622415797853327
+        },
+        {
+          "feature": "has_prior_delinquency",
+          "importance": 0.1450778820122363
+        },
+        {
+          "feature": "dti_ratio",
+          "importance": 0.07947451951602189
+        },
+        {
+          "feature": "age",
+          "importance": 0.05143805284250209
+        },
+        {
+          "feature": "months_credit_history",
+          "importance": 0.016311629582526906
+        },
+        {
+          "feature": "annual_income",
+          "importance": 0.0
+        },
+        {
+          "feature": "is_thin_file",
+          "importance": 0.0
+        },
+        {
+          "feature": "channel_paid",
+          "importance": 0.0
+        },
+        {
+          "feature": "channel_referral",
+          "importance": 0.0
+        }
+      ]
+    }
+  },
+  "risk_segmentation": [
+    {
+      "risk_tier": "Low",
+      "customers": 1796,
+      "actual_default_rate": 0.014,
+      "avg_predicted_prob": 0.227,
+      "avg_score": 514.308
+    },
+    {
+      "risk_tier": "Medium",
+      "customers": 1256,
+      "actual_default_rate": 0.042,
+      "avg_predicted_prob": 0.485,
+      "avg_score": 384.386
+    },
+    {
+      "risk_tier": "High",
+      "customers": 539,
+      "actual_default_rate": 0.134,
+      "avg_predicted_prob": 0.773,
+      "avg_score": 562.863
+    }
+  ],
+  "ab_test": {
+    "approval": {
+      "control_rate": 0.0579,
+      "treatment_rate": 0.6095,
+      "lift_pp": 55.16,
+      "lift_pct": 953.1,
+      "z_score": 52.35,
+      "p_value": 0.0,
+      "significant": true
+    },
+    "default": {
+      "control_rate": 0.0495,
+      "treatment_rate": 0.0642,
+      "lift_pp": 1.48,
+      "z_score": 0.78,
+      "p_value": 0.4329,
+      "significant": false
+    },
+    "revenue": {
+      "control_net_rev_per_signup": 1.81,
+      "treatment_net_rev_per_signup": 18.32,
+      "projected_annual_lift_usd": 825442.0,
+      "annual_signup_assumption": 50000
+    }
+  },
+  "funnel_by_segment": [
+    {
+      "credit_segment": "near_prime",
+      "signups": 1944,
+      "approved": 1944,
+      "activated": 1541,
+      "defaulted": 22
+    },
+    {
+      "credit_segment": "subprime",
+      "signups": 4512,
+      "approved": 1605,
+      "activated": 1253,
+      "defaulted": 112
+    },
+    {
+      "credit_segment": "thin_file",
+      "signups": 3544,
+      "approved": 1113,
+      "activated": 797,
+      "defaulted": 17
+    }
+  ],
+  "channel_performance": [
+    {
+      "acquisition_channel": "affiliate",
+      "signups": 726,
+      "activated": 261,
+      "defaulted": 11,
+      "activation_rate": 0.36,
+      "default_rate": 0.042
+    },
+    {
+      "acquisition_channel": "email",
+      "signups": 820,
+      "activated": 289,
+      "defaulted": 11,
+      "activation_rate": 0.352,
+      "default_rate": 0.038
+    },
+    {
+      "acquisition_channel": "organic_search",
+      "signups": 2972,
+      "activated": 1048,
+      "defaulted": 47,
+      "activation_rate": 0.353,
+      "default_rate": 0.045
+    },
+    {
+      "acquisition_channel": "paid_search",
+      "signups": 1464,
+      "activated": 518,
+      "defaulted": 22,
+      "activation_rate": 0.354,
+      "default_rate": 0.042
+    },
+    {
+      "acquisition_channel": "paid_social",
+      "signups": 2537,
+      "activated": 872,
+      "defaulted": 39,
+      "activation_rate": 0.344,
+      "default_rate": 0.045
+    },
+    {
+      "acquisition_channel": "referral",
+      "signups": 1481,
+      "activated": 603,
+      "defaulted": 21,
+      "activation_rate": 0.407,
+      "default_rate": 0.035
+    }
+  ],
+  "payment_miss_by_month": [
+    {
+      "month_number": 1,
+      "total": 3405,
+      "missed": 261,
+      "miss_rate": 0.077
+    },
+    {
+      "month_number": 2,
+      "total": 3201,
+      "missed": 237,
+      "miss_rate": 0.074
+    },
+    {
+      "month_number": 3,
+      "total": 2988,
+      "missed": 230,
+      "miss_rate": 0.077
+    },
+    {
+      "month_number": 4,
+      "total": 2767,
+      "missed": 183,
+      "miss_rate": 0.066
+    },
+    {
+      "month_number": 5,
+      "total": 2570,
+      "missed": 156,
+      "miss_rate": 0.061
+    },
+    {
+      "month_number": 6,
+      "total": 2366,
+      "missed": 181,
+      "miss_rate": 0.077
+    },
+    {
+      "month_number": 7,
+      "total": 2145,
+      "missed": 140,
+      "miss_rate": 0.065
+    },
+    {
+      "month_number": 8,
+      "total": 1944,
+      "missed": 138,
+      "miss_rate": 0.071
+    },
+    {
+      "month_number": 9,
+      "total": 1737,
+      "missed": 118,
+      "miss_rate": 0.068
+    },
+    {
+      "month_number": 10,
+      "total": 1520,
+      "missed": 119,
+      "miss_rate": 0.078
+    },
+    {
+      "month_number": 11,
+      "total": 1311,
+      "missed": 91,
+      "miss_rate": 0.069
+    },
+    {
+      "month_number": 12,
+      "total": 1122,
+      "missed": 82,
+      "miss_rate": 0.073
+    },
+    {
+      "month_number": 13,
+      "total": 933,
+      "missed": 66,
+      "miss_rate": 0.071
+    },
+    {
+      "month_number": 14,
+      "total": 739,
+      "missed": 51,
+      "miss_rate": 0.069
+    },
+    {
+      "month_number": 15,
+      "total": 542,
+      "missed": 37,
+      "miss_rate": 0.068
+    }
+  ]
+}

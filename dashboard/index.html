@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Credit Builder Analytics Dashboard</title>
+<script src="https://d3js.org/d3.v7.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #f5f7fa;
+    color: #1a1a2e;
+    padding: 32px;
+    line-height: 1.5;
+  }
+  .container { max-width: 1280px; margin: 0 auto; }
+  header { margin-bottom: 32px; padding-bottom: 16px; border-bottom: 3px solid #cc0000; }
+  h1 { font-size: 28px; color: #1a1a2e; margin-bottom: 4px; }
+  header p { color: #6b7280; font-size: 14px; }
+  .recommendation {
+    background: linear-gradient(135deg, #16a34a, #15803d);
+    color: white; padding: 20px 24px; border-radius: 12px;
+    margin-bottom: 32px; box-shadow: 0 4px 12px rgba(22,163,74,0.2);
+  }
+  .recommendation h2 { font-size: 18px; margin-bottom: 8px; }
+  .recommendation .lift { font-size: 32px; font-weight: 700; margin: 8px 0; }
+  .grid { display: grid; gap: 24px; margin-bottom: 24px; }
+  .grid-3 { grid-template-columns: repeat(3, 1fr); }
+  .grid-2 { grid-template-columns: 1fr 1fr; }
+  .card {
+    background: white; border-radius: 12px; padding: 24px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+  }
+  .card h3 { font-size: 14px; color: #6b7280; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; }
+  .kpi { font-size: 32px; font-weight: 700; color: #1a1a2e; }
+  .kpi-sub { font-size: 13px; color: #6b7280; margin-top: 4px; }
+  .kpi-positive { color: #16a34a; }
+  .kpi-negative { color: #cc0000; }
+  .chart-card h3 { font-size: 16px; color: #1a1a2e; text-transform: none; margin-bottom: 16px; letter-spacing: 0; }
+  .chart { width: 100%; }
+  table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+  th, td { padding: 8px 12px; text-align: left; border-bottom: 1px solid #e5e7eb; font-size: 13px; }
+  th { color: #6b7280; font-weight: 600; text-transform: uppercase; font-size: 11px; letter-spacing: 0.5px; }
+  td { color: #1a1a2e; }
+  td.right, th.right { text-align: right; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+  .badge-sig { background: #dcfce7; color: #15803d; }
+  .badge-nosig { background: #fee2e2; color: #991b1b; }
+  .axis path, .axis line { stroke: #cbd5e1; }
+  .axis text { fill: #6b7280; font-size: 11px; }
+  footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid #e5e7eb; color: #6b7280; font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>Credit Builder Analytics — Approval Policy Experiment</h1>
+    <p>A/B test results, customer lifecycle, and default risk model · Synthetic data · 10,000 customers</p>
+  </header>
+
+  <div id="recommendation"></div>
+
+  <div class="grid grid-3" id="kpi-row"></div>
+
+  <div class="grid grid-2">
+    <div class="card chart-card">
+      <h3>Approval Rate — Control vs Treatment</h3>
+      <svg class="chart" id="chart-approval" height="240"></svg>
+    </div>
+    <div class="card chart-card">
+      <h3>Default Rate — Activated Customers</h3>
+      <svg class="chart" id="chart-default" height="240"></svg>
+    </div>
+  </div>
+
+  <div class="grid grid-2">
+    <div class="card chart-card">
+      <h3>Customer Funnel by Credit Segment</h3>
+      <svg class="chart" id="chart-funnel" height="280"></svg>
+    </div>
+    <div class="card chart-card">
+      <h3>Predicted Risk Tier — Default Rate</h3>
+      <svg class="chart" id="chart-risk" height="280"></svg>
+    </div>
+  </div>
+
+  <div class="grid grid-2">
+    <div class="card chart-card">
+      <h3>Payment Miss Rate by Month</h3>
+      <svg class="chart" id="chart-miss" height="240"></svg>
+    </div>
+    <div class="card chart-card">
+      <h3>Acquisition Channel Performance</h3>
+      <table id="channel-table"></table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3 style="font-size: 16px; color: #1a1a2e; text-transform: none;">Top Risk Drivers (Logistic Regression Odds Ratios)</h3>
+    <table id="drivers-table"></table>
+  </div>
+
+  <footer>
+    Built with Python (scikit-learn, scipy.stats), SQL, D3.js
+  </footer>
+</div>
+
+<script>
+fetch('results.json').then(r => r.json()).then(data => {
+  const ab = data.ab_test;
+  const recommendation = ab.approval.significant && ab.revenue.projected_annual_lift_usd > 0
+    ? "ROLL OUT TREATMENT" : "DO NOT ROLL OUT";
+
+  // === Recommendation banner ===
+  d3.select("#recommendation").html(`
+    <div class="recommendation">
+      <h2>Recommendation: ${recommendation}</h2>
+      <div class="lift">+$${ab.revenue.projected_annual_lift_usd.toLocaleString()}<span style="font-size: 16px; font-weight: 400;"> projected annual revenue lift</span></div>
+      <div>Approval rate +${ab.approval.lift_pp} pp <span class="badge ${ab.approval.significant ? 'badge-sig' : 'badge-nosig'}" style="background: rgba(255,255,255,0.25); color: white;">${ab.approval.significant ? 'p < 0.001 ✓' : 'not significant'}</span>  ·  Default rate +${ab.default.lift_pp} pp <span class="badge" style="background: rgba(255,255,255,0.25); color: white;">${ab.default.significant ? 'p < 0.05' : 'not significant'}</span></div>
+    </div>
+  `);
+
+  // === KPI cards ===
+  const ctrlActivations = data.funnel_by_segment.reduce((s, r) => s + r.activated, 0);
+  d3.select("#kpi-row").html(`
+    <div class="card">
+      <h3>Logistic Regression AUC</h3>
+      <div class="kpi">${data.models.logistic_regression.auc}</div>
+      <div class="kpi-sub">90-day default prediction</div>
+    </div>
+    <div class="card">
+      <h3>Approval Lift (Treatment)</h3>
+      <div class="kpi kpi-positive">+${ab.approval.lift_pp} pp</div>
+      <div class="kpi-sub">${(ab.approval.control_rate*100).toFixed(2)}% → ${(ab.approval.treatment_rate*100).toFixed(2)}%</div>
+    </div>
+    <div class="card">
+      <h3>Net Revenue / Signup</h3>
+      <div class="kpi kpi-positive">$${ab.revenue.treatment_net_rev_per_signup.toFixed(2)}</div>
+      <div class="kpi-sub">vs. $${ab.revenue.control_net_rev_per_signup.toFixed(2)} control</div>
+    </div>
+  `);
+
+  // === Bar Chart: Approval Rate ===
+  drawComparison("#chart-approval",
+    [{name: "Control", value: ab.approval.control_rate * 100, color: "#94a3b8"},
+     {name: "Treatment", value: ab.approval.treatment_rate * 100, color: "#16a34a"}],
+    "Approval Rate (%)");
+
+  // === Bar Chart: Default Rate ===
+  drawComparison("#chart-default",
+    [{name: "Control", value: ab.default.control_rate * 100, color: "#94a3b8"},
+     {name: "Treatment", value: ab.default.treatment_rate * 100, color: "#cc0000"}],
+    "Default Rate (%)");
+
+  // === Funnel by Segment (stacked bar) ===
+  drawFunnel("#chart-funnel", data.funnel_by_segment);
+
+  // === Risk Tier ===
+  drawRiskTiers("#chart-risk", data.risk_segmentation);
+
+  // === Payment Miss Rate Line Chart ===
+  drawMissRate("#chart-miss", data.payment_miss_by_month);
+
+  // === Channel table ===
+  const channelRows = data.channel_performance.map(c => `
+    <tr>
+      <td>${c.acquisition_channel}</td>
+      <td class="right">${c.signups.toLocaleString()}</td>
+      <td class="right">${(c.activation_rate*100).toFixed(1)}%</td>
+      <td class="right">${c.default_rate ? (c.default_rate*100).toFixed(1)+'%' : '—'}</td>
+    </tr>`).join('');
+  document.getElementById("channel-table").innerHTML = `
+    <thead><tr><th>Channel</th><th class="right">Signups</th><th class="right">Activation</th><th class="right">Default Rate</th></tr></thead>
+    <tbody>${channelRows}</tbody>`;
+
+  // === Drivers table ===
+  const driverRows = data.models.logistic_regression.top_risk_drivers.map(d => `
+    <tr>
+      <td>${d.feature}</td>
+      <td class="right">${d.coefficient.toFixed(3)}</td>
+      <td class="right" style="color: ${d.odds_ratio > 1 ? '#cc0000' : '#16a34a'}; font-weight: 600;">${d.odds_ratio.toFixed(3)}</td>
+    </tr>`).join('');
+  document.getElementById("drivers-table").innerHTML = `
+    <thead><tr><th>Feature</th><th class="right">Coefficient</th><th class="right">Odds Ratio</th></tr></thead>
+    <tbody>${driverRows}</tbody>`;
+});
+
+// === D3 helpers ===
+function drawComparison(sel, items, ylab) {
+  const svg = d3.select(sel);
+  const node = svg.node().parentNode;
+  const w = node.clientWidth - 48, h = 240;
+  svg.attr("viewBox", `0 0 ${w} ${h}`).selectAll("*").remove();
+  const m = {top: 20, right: 20, bottom: 40, left: 50};
+  const x = d3.scaleBand().domain(items.map(d => d.name)).range([m.left, w - m.right]).padding(0.4);
+  const y = d3.scaleLinear().domain([0, d3.max(items, d => d.value) * 1.2]).range([h - m.bottom, m.top]);
+  svg.append("g").attr("transform", `translate(0,${h - m.bottom})`).attr("class", "axis").call(d3.axisBottom(x));
+  svg.append("g").attr("transform", `translate(${m.left},0)`).attr("class", "axis").call(d3.axisLeft(y).tickFormat(d => d + "%"));
+  svg.selectAll("rect").data(items).join("rect")
+    .attr("x", d => x(d.name)).attr("y", d => y(d.value))
+    .attr("width", x.bandwidth()).attr("height", d => h - m.bottom - y(d.value))
+    .attr("fill", d => d.color).attr("rx", 4);
+  svg.selectAll(".lbl").data(items).join("text").attr("class", "lbl")
+    .attr("x", d => x(d.name) + x.bandwidth()/2).attr("y", d => y(d.value) - 6)
+    .attr("text-anchor", "middle").attr("font-weight", 600).attr("font-size", 13).attr("fill", "#1a1a2e")
+    .text(d => d.value.toFixed(2) + "%");
+}
+
+function drawFunnel(sel, segments) {
+  const svg = d3.select(sel);
+  const node = svg.node().parentNode;
+  const w = node.clientWidth - 48, h = 280;
+  svg.attr("viewBox", `0 0 ${w} ${h}`).selectAll("*").remove();
+  const m = {top: 20, right: 20, bottom: 50, left: 60};
+  const stages = ["signups", "approved", "activated"];
+  const x0 = d3.scaleBand().domain(segments.map(s => s.credit_segment)).range([m.left, w - m.right]).padding(0.2);
+  const x1 = d3.scaleBand().domain(stages).range([0, x0.bandwidth()]).padding(0.05);
+  const yMax = d3.max(segments, s => s.signups);
+  const y = d3.scaleLinear().domain([0, yMax * 1.1]).range([h - m.bottom, m.top]);
+  const colors = {signups: "#cbd5e1", approved: "#3b82f6", activated: "#16a34a"};
+  svg.append("g").attr("transform", `translate(0,${h - m.bottom})`).attr("class", "axis").call(d3.axisBottom(x0));
+  svg.append("g").attr("transform", `translate(${m.left},0)`).attr("class", "axis").call(d3.axisLeft(y));
+  segments.forEach(seg => {
+    stages.forEach(stage => {
+      svg.append("rect")
+        .attr("x", x0(seg.credit_segment) + x1(stage))
+        .attr("y", y(seg[stage])).attr("width", x1.bandwidth())
+        .attr("height", h - m.bottom - y(seg[stage]))
+        .attr("fill", colors[stage]).attr("rx", 3);
+    });
+  });
+  // Legend
+  const legend = svg.append("g").attr("transform", `translate(${m.left}, ${h - 20})`);
+  Object.entries(colors).forEach(([k, c], i) => {
+    legend.append("rect").attr("x", i*100).attr("width", 12).attr("height", 12).attr("fill", c).attr("rx", 2);
+    legend.append("text").attr("x", i*100 + 18).attr("y", 10).attr("font-size", 11).attr("fill", "#374151").text(k);
+  });
+}
+
+function drawRiskTiers(sel, tiers) {
+  const svg = d3.select(sel);
+  const node = svg.node().parentNode;
+  const w = node.clientWidth - 48, h = 280;
+  svg.attr("viewBox", `0 0 ${w} ${h}`).selectAll("*").remove();
+  const m = {top: 30, right: 80, bottom: 40, left: 50};
+  const x = d3.scaleBand().domain(tiers.map(d => d.risk_tier)).range([m.left, w - m.right]).padding(0.3);
+  const y = d3.scaleLinear().domain([0, d3.max(tiers, d => d.actual_default_rate) * 1.3]).range([h - m.bottom, m.top]);
+  const tierColor = {"Low": "#16a34a", "Medium": "#f59e0b", "High": "#cc0000"};
+  svg.append("g").attr("transform", `translate(0,${h - m.bottom})`).attr("class", "axis").call(d3.axisBottom(x));
+  svg.append("g").attr("transform", `translate(${m.left},0)`).attr("class", "axis").call(d3.axisLeft(y).tickFormat(d3.format(".0%")));
+  svg.selectAll("rect").data(tiers).join("rect")
+    .attr("x", d => x(d.risk_tier)).attr("y", d => y(d.actual_default_rate))
+    .attr("width", x.bandwidth()).attr("height", d => h - m.bottom - y(d.actual_default_rate))
+    .attr("fill", d => tierColor[d.risk_tier]).attr("rx", 4);
+  svg.selectAll(".lbl").data(tiers).join("text").attr("class", "lbl")
+    .attr("x", d => x(d.risk_tier) + x.bandwidth()/2).attr("y", d => y(d.actual_default_rate) - 8)
+    .attr("text-anchor", "middle").attr("font-weight", 600).attr("font-size", 13).attr("fill", "#1a1a2e")
+    .text(d => (d.actual_default_rate*100).toFixed(1) + "%");
+  svg.selectAll(".cnt").data(tiers).join("text").attr("class", "cnt")
+    .attr("x", d => x(d.risk_tier) + x.bandwidth()/2).attr("y", h - m.bottom + 30)
+    .attr("text-anchor", "middle").attr("font-size", 11).attr("fill", "#6b7280")
+    .text(d => `n=${d.customers.toLocaleString()}`);
+}
+
+function drawMissRate(sel, data) {
+  const svg = d3.select(sel);
+  const node = svg.node().parentNode;
+  const w = node.clientWidth - 48, h = 240;
+  svg.attr("viewBox", `0 0 ${w} ${h}`).selectAll("*").remove();
+  const m = {top: 20, right: 20, bottom: 40, left: 50};
+  const x = d3.scaleLinear().domain(d3.extent(data, d => d.month_number)).range([m.left, w - m.right]);
+  const y = d3.scaleLinear().domain([0, d3.max(data, d => d.miss_rate) * 1.2]).range([h - m.bottom, m.top]);
+  svg.append("g").attr("transform", `translate(0,${h - m.bottom})`).attr("class", "axis").call(d3.axisBottom(x).tickFormat(d => "M" + d));
+  svg.append("g").attr("transform", `translate(${m.left},0)`).attr("class", "axis").call(d3.axisLeft(y).tickFormat(d3.format(".0%")));
+  const line = d3.line().x(d => x(d.month_number)).y(d => y(d.miss_rate)).curve(d3.curveMonotoneX);
+  svg.append("path").datum(data).attr("fill", "none").attr("stroke", "#cc0000").attr("stroke-width", 2.5).attr("d", line);
+  svg.selectAll("circle").data(data).join("circle")
+    .attr("cx", d => x(d.month_number)).attr("cy", d => y(d.miss_rate)).attr("r", 3.5).attr("fill", "#cc0000");
+}
+</script>
+</body>
+</html>
